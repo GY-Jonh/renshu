@@ -1,0 +1,41 @@
+# 知识卡导出索引文件
+schema_version: 1
+locale: zh-CN
+branch: Q0DeR-MaG1C-BrAnCh-Fo2-NoN-GiT-Or-No-C0MmIt
+exported_at: "2026-06-09T04:34:57Z"
+modules:
+    "":
+        dir_name: 火影忍术 AR 交互引擎
+        title: 火影忍术 AR 交互引擎
+        scope:
+            - main.py
+            - config.py
+            - hand_tracker.py
+            - renderer.py
+            - voice_recognizer.py
+            - PLAN.md
+            - requirements.txt
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    effects:
+        dir_name: 忍术特效渲染系统
+        title: 忍术特效渲染系统
+        scope:
+            - effects/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: utils
+    utils:
+        dir_name: 手势识别与视觉绘制工具
+        title: 手势识别与视觉绘制工具
+        scope:
+            - utils/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: effects

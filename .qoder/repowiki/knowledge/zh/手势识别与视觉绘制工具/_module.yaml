@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: utils
+title: 手势识别与视觉绘制工具
+scope:
+    - utils/
+source_files: []
+depends_on: []
+related_to:
+    - path: effects

@@ -1,0 +1,14 @@
+schema_version: 1
+module_path: ""
+title: 火影忍术 AR 交互引擎
+scope:
+    - main.py
+    - config.py
+    - hand_tracker.py
+    - renderer.py
+    - voice_recognizer.py
+    - PLAN.md
+    - requirements.txt
+source_files: []
+depends_on: []
+related_to: []

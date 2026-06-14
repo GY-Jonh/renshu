@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: effects
+title: 忍术特效渲染系统
+scope:
+    - effects/
+source_files: []
+depends_on: []
+related_to:
+    - path: utils
