@@ -87,6 +87,9 @@ class Renderer:
         primary_hand: Optional[HandResult],
         active_effect,
         timestamp: float,
+        body=None,
+        face=None,
+        costume_overlay=None,
     ) -> np.ndarray:
         """
         渲染完整的一帧
@@ -97,6 +100,9 @@ class Renderer:
             primary_hand: 主手（特效锚点）
             active_effect: 当前活跃特效（或 None）
             timestamp: 时间戳
+            body: 身体关键点（或 None）
+            face: 面部关键点（或 None）
+            costume_overlay: 服装叠加器（或 None）
 
         Returns:
             渲染后的帧
@@ -108,6 +114,11 @@ class Renderer:
 
         # 清空 overlay（完全透明）
         self._overlay.fill(0)
+
+        # === 服装叠加（在特效之前） ===
+        if costume_overlay and costume_overlay.alpha > 0.01 and body is not None:
+            original_copy = frame.copy()
+            costume_overlay.render(frame, body, face, original_copy)
 
         # === 特效渲染 ===
         is_rasengan = False

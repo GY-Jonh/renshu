@@ -225,7 +225,7 @@ def draw_jutsu_name(
     jutsu_name: Optional[str],
     alpha: float = 1.0,
 ):
-    """在屏幕底部中央显示当前忍术名称"""
+    """在屏幕左上角显示当前忍术名称"""
     if jutsu_name is None:
         return
 
@@ -248,15 +248,14 @@ def draw_jutsu_name(
     color = tuple(int(c * alpha) for c in color)
 
     # 测量文字大小
-    font = _get_chinese_font(40)
+    font = _get_chinese_font(30)
     temp_img = Image.new("RGB", (1, 1))
     temp_draw = ImageDraw.Draw(temp_img)
     bbox = temp_draw.textbbox((0, 0), label, font=font)
     tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
 
-    cx, cy = w // 2, h - 80
-    x = cx - tw // 2
-    y = cy + th // 2
+    # 左上角位置（避开手势/语音状态，放在下方）
+    x, y = 20, 140
 
     put_chinese_text(
         frame, label, (x, y),

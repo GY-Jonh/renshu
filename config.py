@@ -89,3 +89,8 @@ PERFORMANCE_PROFILES = {
 
 # --- 调试选项 ---
 DEBUG = True                       # 是否显示关键点、FPS 等调试信息
+
+# --- 服装叠加参数 ---
+COSTUME_SMOOTH_ALPHA = 0.6        # 身体/面部关键点 EMA 平滑系数
+COSTUME_FADE_SPEED = 3.0           # 服装淡入淡出速度（每秒）
+COSTUME_SKIP_FRAMES = 2            # Pose/Face 每 N+1 帧检测一次

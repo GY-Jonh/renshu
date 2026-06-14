@@ -23,10 +23,15 @@ from config import (
     PERFORMANCE_PROFILE,
     PERFORMANCE_PROFILES,
     DEBUG,
+    COSTUME_SMOOTH_ALPHA,
+    COSTUME_FADE_SPEED,
+    COSTUME_SKIP_FRAMES,
 )
 from hand_tracker import HandTracker
 from voice_recognizer import VoiceRecognizer
 from renderer import Renderer
+from body_tracker import BodyTracker
+from costume_overlay import CostumeOverlay
 from effects import Rasengan, Chidori, Fireball
 
 from utils.drawing import draw_hud, put_chinese_text
@@ -268,6 +273,11 @@ def main():
     print("[初始化] 启动状态机...")
     state_machine = JutsuStateMachine(voice_recognizer)
 
+    print("[初始化] 初始化服装叠加...")
+    body_tracker = BodyTracker(smooth_alpha=COSTUME_SMOOTH_ALPHA)
+    costume_overlay = CostumeOverlay()
+    costume_overlay.load_assets()
+
     print("\n✅ 初始化完成！开始运行...\n")
 
     # --- 主循环 ---
@@ -303,9 +313,21 @@ def main():
                 stable_gesture, palm_pos, timestamp
             )
 
+            # === 2.5 身体/面部检测（仅当服装激活时） ===
+            body_data, face_data = None, None
+            costume_active = (jutsu_name == "rasengan" and active_effect is not None)
+            costume_overlay.set_active(costume_active)
+            if costume_active or costume_overlay.alpha > 0.01:
+                skip_body = (frame_count % (COSTUME_SKIP_FRAMES + 1) != 1)
+                body_data, face_data = body_tracker.process_frame(frame, skip=skip_body)
+            # 更新淡入淡出
+            dt_costume = 1.0 / max(renderer.fps, 1)
+            costume_overlay.update(dt_costume)
+
             # === 3. 渲染 ===
             output = renderer.render_frame(
-                frame, hand_results, primary_hand, active_effect, timestamp
+                frame, hand_results, primary_hand, active_effect, timestamp,
+                body=body_data, face=face_data, costume_overlay=costume_overlay,
             )
 
             # === 4. 绘制 HUD（调试信息） ===
@@ -377,6 +399,7 @@ def main():
     finally:
         # --- 清理 ---
         print("[清理] 释放资源...")
+        body_tracker.release()
         voice_recognizer.stop()
         hand_tracker.release()
         cap.release()
