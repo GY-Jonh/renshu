@@ -320,8 +320,11 @@ def main():
             costume_overlay.set_active(costume_active,
                                        jutsu_name if costume_active else "rasengan")
             if costume_active or costume_overlay.alpha > 0.01:
-                skip_body = (frame_count % (COSTUME_SKIP_FRAMES + 1) != 1)
-                body_data, face_data = body_tracker.process_frame(frame, skip=skip_body)
+                skip_body = (COSTUME_SKIP_FRAMES > 0 and
+                             frame_count % (COSTUME_SKIP_FRAMES + 1) != 1)
+                body_data, face_data = body_tracker.process_frame(
+                    frame, skip=skip_body, face_only=True  # 不再需要 Pose，只用 FaceMesh
+                )
             # 更新淡入淡出
             dt_costume = 1.0 / max(renderer.fps, 1)
             costume_overlay.update(dt_costume)

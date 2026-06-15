@@ -90,7 +90,7 @@ class BodyTracker:
         print("[BodyTracker] 初始化完成")
 
     def process_frame(
-        self, frame: np.ndarray, skip: bool = False
+        self, frame: np.ndarray, skip: bool = False, face_only: bool = False
     ) -> Tuple[Optional[BodyLandmarks], Optional[FaceLandmarks]]:
         """
         处理一帧，返回平滑后的身体/面部关键点
@@ -98,23 +98,43 @@ class BodyTracker:
         Args:
             frame: BGR 帧
             skip: 是否跳过检测（复用缓存）
+            face_only: 只运行 FaceMesh（跳过更慢的 Pose）
         """
         self._frame_count += 1
 
-        if skip and self._cached_body is not None:
+        if skip and (self._cached_body is not None or self._cached_face is not None):
             return self._smooth_body, self._smooth_face
 
         if not self._initialized:
             self.ensure_initialized()
 
         h, w = frame.shape[:2]
-        frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+
+        # 对大帧降采样加速 FaceMesh（640px 宽）
+        FACE_MAX_W = 640
+        if face_only and w > FACE_MAX_W:
+            scale_x = FACE_MAX_W / w
+            scale_y = int(h * scale_x) / h
+            small = cv2.resize(frame, (FACE_MAX_W, int(h * scale_x)))
+            frame_rgb = cv2.cvtColor(small, cv2.COLOR_BGR2RGB)
+            use_w, use_h = FACE_MAX_W, int(h * scale_x)
+            out_scale_x = w / use_w
+            out_scale_y = h / use_h
+        else:
+            frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            use_w, use_h = w, h
+            out_scale_x, out_scale_y = 1.0, 1.0
+
         frame_rgb.flags.writeable = False
 
-        # Pose 检测
-        body = self._process_pose(frame_rgb, w, h)
+        # Pose 检测（face_only 模式时跳过）
+        if face_only:
+            body = self._cached_body  # 复用上次结果
+        else:
+            body = self._process_pose(frame_rgb, w, h)
         # FaceMesh 检测
-        face = self._process_face_mesh(frame_rgb, w, h)
+        face = self._process_face_mesh(frame_rgb, use_w, use_h,
+                                        scale_x=out_scale_x, scale_y=out_scale_y)
 
         frame_rgb.flags.writeable = True
 
@@ -181,17 +201,19 @@ class BodyTracker:
             torso_angle=angle, head_size=hs,
         )
 
-    def _process_face_mesh(self, frame_rgb, w, h) -> Optional[FaceLandmarks]:
+    def _process_face_mesh(self, frame_rgb, w, h,
+                           scale_x: float = 1.0, scale_y: float = 1.0) -> Optional[FaceLandmarks]:
         """运行 FaceMesh 推理"""
         results = self._face_mesh.process(frame_rgb)
         if not results.multi_face_landmarks:
             return None
 
         face_lm = results.multi_face_landmarks[0]
+        sx, sy = scale_x, scale_y
 
         def to_px(idx):
-            return (int(face_lm.landmark[idx].x * w),
-                    int(face_lm.landmark[idx].y * h))
+            return (int(face_lm.landmark[idx].x * w * sx),
+                    int(face_lm.landmark[idx].y * h * sy))
 
         # 面部轮廓
         oval = np.array([to_px(i) for i in FACE_OVAL_INDICES], dtype=np.int32)

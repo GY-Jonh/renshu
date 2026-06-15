@@ -31,9 +31,14 @@ class CostumeOverlay:
         self._fade_speed: float = 3.0
         self._mode: str = "rasengan"  # "rasengan"=鸣人, "chidori"=佐助
 
+        # resize 缓存（避免每帧 resize 大图）
+        self._cache: dict = {}
+
     def load_assets(self):
-        """加载真实素材PNG"""
+        """加载真实素材PNG — 预缩小到最大 512px"""
         import os
+        MAX_DIM = 512  # 预缩小上限
+
         def load(name):
             path = os.path.join(ASSETS_DIR, name)
             if not os.path.exists(path):
@@ -45,7 +50,15 @@ class CostumeOverlay:
                 return None
             if img.shape[2] == 3:
                 img = cv2.cvtColor(img, cv2.COLOR_BGR2BGRA)
-            print(f"[Costume] 加载: {name} ({img.shape[1]}x{img.shape[0]})")
+            # 预缩小
+            h, w = img.shape[:2]
+            if max(h, w) > MAX_DIM:
+                scale = MAX_DIM / max(h, w)
+                new_w, new_h = int(w * scale), int(h * scale)
+                img = cv2.resize(img, (new_w, new_h), interpolation=cv2.INTER_AREA)
+                print(f"[Costume] 加载(预缩小): {name} ({new_w}x{new_h})")
+            else:
+                print(f"[Costume] 加载: {name} ({w}x{h})")
             return img
 
         self._hair = load("naruto_hair_ck.png")
@@ -53,6 +66,20 @@ class CostumeOverlay:
         self._headband = load("naruto_headband_ck.png")
         self._sharingan_eye = load("sharingan_eye_ck.png")
         print(f"[Costume] 素材加载完成")
+
+    def _get_resized(self, key: str, asset, target_w, target_h):
+        """带缓存的 resize — 目标尺寸不变时直接返回缓存"""
+        if asset is None:
+            return None
+        cached = self._cache.get(key)
+        if cached is not None:
+            cw, ch = cached.shape[1], cached.shape[0]
+            if abs(cw - target_w) <= 4 and abs(ch - target_h) <= 4:
+                return cached  # 尺寸基本不变，复用
+        resized = cv2.resize(asset, (target_w, target_h),
+                            interpolation=cv2.INTER_LINEAR)
+        self._cache[key] = resized
+        return resized
 
     def set_active(self, active: bool, jutsu_type: str = "rasengan"):
         """
@@ -191,8 +218,7 @@ class CostumeOverlay:
         scale = target_w / tw
         target_h = int(th * scale)
 
-        scaled = cv2.resize(self._hair, (target_w, target_h),
-                           interpolation=cv2.INTER_LINEAR)
+        scaled = self._get_resized("hair", self._hair, target_w, target_h)
 
         # 头发中心对齐额头，向上偏移
         x = fx - target_w // 2
@@ -215,8 +241,7 @@ class CostumeOverlay:
         scale = target_w / tw
         target_h = int(th * scale)
 
-        scaled = cv2.resize(self._headband, (target_w, target_h),
-                           interpolation=cv2.INTER_LINEAR)
+        scaled = self._get_resized("headband", self._headband, target_w, target_h)
 
         # 护额定位：额头中心偏下（在头发下方）
         x = fx - target_w // 2
@@ -238,8 +263,7 @@ class CostumeOverlay:
         scale = target_w / tw
         target_h = int(th * scale)
 
-        scaled = cv2.resize(self._sasuke_hair, (target_w, target_h),
-                           interpolation=cv2.INTER_LINEAR)
+        scaled = self._get_resized("sasuke_hair", self._sasuke_hair, target_w, target_h)
 
         # 佐助头发居中，贴近头顶
         x = fx - target_w // 2
@@ -261,8 +285,7 @@ class CostumeOverlay:
 
         # 写轮眼素材缩放大小（圆形，直径）
         eye_size = eye_r * 2
-        scaled = cv2.resize(self._sharingan_eye, (eye_size, eye_size),
-                           interpolation=cv2.INTER_LINEAR)
+        scaled = self._get_resized("sharingan", self._sharingan_eye, eye_size, eye_size)
 
         # 左眼
         lx, ly = left_eye
