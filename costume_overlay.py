@@ -1,14 +1,13 @@
 """
-鸣人服装叠加模块 — 真实素材版
+装扮叠加模块 — 支持鸣人（螺旋丸）和佐助（千鸟）模式
 
-使用真实服装素材（PNG透明背景）进行叠加，
-配合程序绘制的胡须纹和面部恢复。
+使用真实素材（PNG透明背景）叠加+程序绘制特效。
 """
 
 import math
 import cv2
 import numpy as np
-from typing import Optional
+from typing import Optional, Tuple
 
 from body_tracker import BodyLandmarks, FaceLandmarks
 
@@ -17,19 +16,20 @@ ASSETS_DIR = None  # 将在初始化时设置
 
 
 class CostumeOverlay:
-    """鸣人服装叠加渲染器（真实素材版）"""
+    """装扮叠加渲染器 — 支持鸣人/佐助两种模式"""
 
     def __init__(self, assets_dir: str = "assets"):
         global ASSETS_DIR
         ASSETS_DIR = assets_dir
-        self._hair: Optional[np.ndarray] = None
+        self._hair: Optional[np.ndarray] = None       # 鸣人金发
+        self._sasuke_hair: Optional[np.ndarray] = None # 佐助黑发
         self._headband: Optional[np.ndarray] = None
-        self._torso: Optional[np.ndarray] = None
+        self._sharingan_eye: Optional[np.ndarray] = None  # 写轮眼图片
 
         self.alpha: float = 0.0
         self._target_alpha: float = 0.0
         self._fade_speed: float = 3.0
-        self._debug_printed = False
+        self._mode: str = "rasengan"  # "rasengan"=鸣人, "chidori"=佐助
 
     def load_assets(self):
         """加载真实素材PNG"""
@@ -49,11 +49,19 @@ class CostumeOverlay:
             return img
 
         self._hair = load("naruto_hair_ck.png")
+        self._sasuke_hair = load("sasuke_hair_ck.png")
         self._headband = load("naruto_headband_ck.png")
-        self._torso = load("naruto_jacket_ck.png")
+        self._sharingan_eye = load("sharingan_eye_ck.png")
         print(f"[Costume] 素材加载完成")
 
-    def set_active(self, active: bool):
+    def set_active(self, active: bool, jutsu_type: str = "rasengan"):
+        """
+        设置激活状态和装扮模式
+        Args:
+            active: 是否激活
+            jutsu_type: "rasengan"(鸣人) 或 "chidori"(佐助)
+        """
+        self._mode = jutsu_type
         self._target_alpha = 1.0 if active else 0.0
 
     def update(self, dt: float):
@@ -65,24 +73,25 @@ class CostumeOverlay:
     def render(self, frame, body, face, original):
         if self.alpha <= 0.01:
             return frame
+        if face is None:
+            return frame
 
         a = self.alpha
 
-        # 2. 头发
-        if face is not None:
-            self._render_hair(frame, face, a)
-
-        # 3. 护额（画在头发下方露出额头）
-        if face is not None:
-            self._render_headband(frame, face, a)
-
-        # 4. 面部恢复（保留真人脸）
-        if face is not None:
-            self._preserve_face(frame, original, face)
-
-        # 5. 胡须纹（画在恢复后的真脸上）
-        if face is not None:
-            self._draw_whiskers(frame, face, a)
+        if self._mode == "chidori":
+            # ========== 佐助装扮（千鸟） ==========
+            if face is not None:
+                self._render_sasuke_hair(frame, face, a)
+                self._render_headband(frame, face, a)
+                self._preserve_face(frame, original, face)
+                self._render_sharingan(frame, face, a)
+        else:
+            # ========== 鸣人装扮（螺旋丸） ==========
+            if face is not None:
+                self._render_hair(frame, face, a)
+                self._render_headband(frame, face, a)
+                self._preserve_face(frame, original, face)
+                self._draw_whiskers(frame, face, a)
 
         return frame
 
@@ -214,6 +223,55 @@ class CostumeOverlay:
         y = fy - int(target_h * 0.3)
 
         self._alpha_composite(frame, scaled, x, y, 0.85 * alpha)
+
+    def _render_sasuke_hair(self, frame, face, alpha):
+        """渲染佐助黑发素材"""
+        if self._sasuke_hair is None:
+            return
+
+        fw = face.face_width
+        fh = face.face_height
+        fx, fy = face.forehead_center
+
+        tw, th = self._sasuke_hair.shape[1], self._sasuke_hair.shape[0]
+        target_w = int(fw * 2.5)  # 佐助头发更蓬松，稍宽
+        scale = target_w / tw
+        target_h = int(th * scale)
+
+        scaled = cv2.resize(self._sasuke_hair, (target_w, target_h),
+                           interpolation=cv2.INTER_LINEAR)
+
+        # 佐助头发居中，贴近头顶
+        x = fx - target_w // 2
+        y = fy - int(target_h * 0.55)  # 降低，紧贴头部
+
+        self._alpha_composite(frame, scaled, x, y, 0.85 * alpha)
+
+    def _render_sharingan(self, frame, face, alpha):
+        """用写轮眼图片素材叠加在眼睛位置"""
+        if self._sharingan_eye is None:
+            return
+
+        left_eye = face.left_eye_center
+        right_eye = face.right_eye_center
+        eye_r = int(face.eye_width * 0.5)  # 稍大一些，更有表现力
+
+        if eye_r < 4:
+            return
+
+        # 写轮眼素材缩放大小（圆形，直径）
+        eye_size = eye_r * 2
+        scaled = cv2.resize(self._sharingan_eye, (eye_size, eye_size),
+                           interpolation=cv2.INTER_LINEAR)
+
+        # 左眼
+        lx, ly = left_eye
+        self._alpha_composite(frame, scaled, lx - eye_r, ly - eye_r, 0.9 * alpha)
+
+        # 右眼（水平翻转）
+        scaled_r = cv2.flip(scaled, 1)
+        rx, ry = right_eye
+        self._alpha_composite(frame, scaled_r, rx - eye_r, ry - eye_r, 0.9 * alpha)
 
     # ================================================================
     #  胡须纹（程序绘制）

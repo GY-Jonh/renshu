@@ -315,8 +315,10 @@ def main():
 
             # === 2.5 身体/面部检测（仅当服装激活时） ===
             body_data, face_data = None, None
-            costume_active = (jutsu_name == "rasengan" and active_effect is not None)
-            costume_overlay.set_active(costume_active)
+            costume_active = (active_effect is not None
+                              and jutsu_name in ("rasengan", "chidori"))
+            costume_overlay.set_active(costume_active,
+                                       jutsu_name if costume_active else "rasengan")
             if costume_active or costume_overlay.alpha > 0.01:
                 skip_body = (frame_count % (COSTUME_SKIP_FRAMES + 1) != 1)
                 body_data, face_data = body_tracker.process_frame(frame, skip=skip_body)

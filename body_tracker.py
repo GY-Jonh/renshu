@@ -44,6 +44,9 @@ class FaceLandmarks:
     oval_points: np.ndarray          # (N, 2) 面部轮廓像素坐标
     forehead_center: Tuple[int, int]
     nose_tip: Tuple[int, int]        # 鼻尖
+    left_eye_center: Tuple[int, int] # 左眼中心（写轮眼定位用）
+    right_eye_center: Tuple[int, int]# 右眼中心
+    eye_width: float                 # 眼宽（用于写轮眼大小）
     left_cheek: Tuple[int, int]
     right_cheek: Tuple[int, int]
     face_width: float
@@ -214,10 +217,31 @@ class BodyTracker:
         angle = math.atan2(right_ear[1] - left_ear[1],
                            right_ear[0] - left_ear[0])
 
+        # ---- 眼睛中心点（写轮眼定位用） ----
+        left_eye_inner = to_px(33)   # 左眼内眼角
+        left_eye_outer = to_px(133)  # 左眼外眼角
+        right_eye_inner = to_px(362) # 右眼内眼角
+        right_eye_outer = to_px(263) # 右眼外眼角
+
+        left_eye_cx = (left_eye_inner[0] + left_eye_outer[0]) // 2
+        left_eye_cy = (left_eye_inner[1] + left_eye_outer[1]) // 2
+        right_eye_cx = (right_eye_inner[0] + right_eye_outer[0]) // 2
+        right_eye_cy = (right_eye_inner[1] + right_eye_outer[1]) // 2
+
+        # 眼宽 = 左右眼平均宽度
+        left_eye_w = math.hypot(left_eye_outer[0] - left_eye_inner[0],
+                                left_eye_outer[1] - left_eye_inner[1])
+        right_eye_w = math.hypot(right_eye_outer[0] - right_eye_inner[0],
+                                 right_eye_outer[1] - right_eye_inner[1])
+        eye_width = (left_eye_w + right_eye_w) / 2.0
+
         return FaceLandmarks(
             oval_points=oval,
             forehead_center=forehead,
             nose_tip=nose_tip,
+            left_eye_center=(left_eye_cx, left_eye_cy),
+            right_eye_center=(right_eye_cx, right_eye_cy),
+            eye_width=eye_width,
             left_cheek=left_cheek,
             right_cheek=right_cheek,
             face_width=fw,
@@ -287,6 +311,9 @@ class BodyTracker:
             oval_points=smoothed_oval,
             forehead_center=lerp_pair(old.forehead_center, new.forehead_center),
             nose_tip=lerp_pair(old.nose_tip, new.nose_tip),
+            left_eye_center=lerp_pair(old.left_eye_center, new.left_eye_center),
+            right_eye_center=lerp_pair(old.right_eye_center, new.right_eye_center),
+            eye_width=a * new.eye_width + (1 - a) * old.eye_width,
             left_cheek=lerp_pair(old.left_cheek, new.left_cheek),
             right_cheek=lerp_pair(old.right_cheek, new.right_cheek),
             face_width=a * new.face_width + (1 - a) * old.face_width,

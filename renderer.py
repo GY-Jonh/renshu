@@ -116,7 +116,7 @@ class Renderer:
         self._overlay.fill(0)
 
         # === 服装叠加（在特效之前） ===
-        if costume_overlay and costume_overlay.alpha > 0.01 and body is not None:
+        if costume_overlay and costume_overlay.alpha > 0.01:
             original_copy = frame.copy()
             costume_overlay.render(frame, body, face, original_copy)
 
